@@ -29,9 +29,10 @@ There is no other source code — the notebook *is* the product.
 5. Model load — creates global `asr` once (`if "asr" not in globals()`), fp16 on GPU, `chunk_length_s=30`
 6. CONFIG cell — plain globals the UI cell reads (re-run CONFIG + UI after edits; no model reload):
    - `LANGUAGE`, `BATCH_SIZE`, `NUM_BEAMS`
-   - `VOCAB_PROMPT` → passed as Whisper `prompt_ids` (max 223 tokens; currently ~142). Written as a Thai
-     sentence with English finance terms so the model keeps terms in Latin script. Terms come from a real
-     fixed-income lecture transcript (bond swap, duration, immunization, core-plus, Excel Solver, ...)
+   - `VOCAB_PROMPT` → passed as Whisper `prompt_ids` (max 223 tokens; currently ~176). Written as a Thai
+     sentence with Title Case English finance terms so the model keeps terms in Latin script. Terms and
+     `REPLACEMENTS` were derived from the SM511 fixed-income lecture, cross-checked against an ElevenLabs
+     reference transcript of the same audio (the user's quality benchmark; it uses Title Case terms)
    - Anti-hallucination generate kwargs: `NO_REPEAT_NGRAM_SIZE`, `TEMPERATURE_FALLBACK`,
      `COMPRESSION_RATIO_THRESHOLD` (token-space, 1.35), `LOGPROB_THRESHOLD`. Verified accepted by the
      chunked+batched pipeline on transformers 5.x; `run_asr()` retries without fallback kwargs if a
