@@ -27,19 +27,34 @@ There is no other source code — the notebook *is* the product.
 3. `!nvidia-smi` — GPU check
 4. `!pip -q install -U transformers accelerate`
 5. Model load — creates global `asr` once (`if "asr" not in globals()`), fp16 on GPU, `chunk_length_s=30`
-6. UI cell — widgets + transcription logic:
+6. CONFIG cell — plain globals the UI cell reads (re-run CONFIG + UI after edits; no model reload):
+   - `LANGUAGE`, `BATCH_SIZE`, `NUM_BEAMS`
+   - `VOCAB_PROMPT` → passed as Whisper `prompt_ids` (max 223 tokens; currently ~142). Written as a Thai
+     sentence with English finance terms so the model keeps terms in Latin script. Terms come from a real
+     fixed-income lecture transcript (bond swap, duration, immunization, core-plus, Excel Solver, ...)
+   - Anti-hallucination generate kwargs: `NO_REPEAT_NGRAM_SIZE`, `TEMPERATURE_FALLBACK`,
+     `COMPRESSION_RATIO_THRESHOLD` (token-space, 1.35), `LOGPROB_THRESHOLD`. Verified accepted by the
+     chunked+batched pipeline on transformers 5.x; `run_asr()` retries without fallback kwargs if a
+     version rejects them
+   - Post-processing toggles + `REPLACEMENTS` dict (mis-transcription → correct term)
+7. UI cell — widgets + transcription logic:
+   - `clean_text()` per chunk, in order: drop `�` → join runs of 6+ space-split short Thai pieces →
+     collapse any non-digit unit repeated 4+ times (Whisper loops like `วันวันวัน...`) → `REPLACEMENTS`
+     (English replacements padded with spaces) → space between Thai/Latin → drop chunks that echo the prompt
    - `FileUpload` (`.mp3`, multiple) → saved to `/content/inputs/` → `process()` → `/content/outputs/<name>.txt`
    - "ถอดเสียงไฟล์ใน inputs/" button: transcribes mp3s placed in `/content/inputs` that have no `.txt`
      yet (workaround for large files that choke the upload widget)
    - "ใส่ timestamp" checkbox: lines become `[HH:MM:SS - HH:MM:SS] text`; otherwise one chunk per line
    - Download: Colab-native `google.colab.files.download()` button (run inside the `dl_out` Output
      widget) plus a base64 data-URI "ลิงก์สำรอง" fallback; outside Colab only the data-URI link is shown
-   - `generate_kwargs={"language": "th", "task": "transcribe"}`, `BATCH_SIZE = 8` (lower on OOM)
 
 ## Conventions
 
 - User-facing text (markdown cells, widget labels, status messages) is **Thai**; code comments are English.
-- Keep the model-load cell separate from the UI cell so re-running the UI doesn't reload the model.
+- Keep the model-load cell separate from the CONFIG and UI cells so re-running them doesn't reload the model.
+- User-tunable values belong in the CONFIG cell, not hard-coded in the UI cell.
+- `REPLACEMENTS` keys are substring-replaced (Thai has no word boundaries): only add keys that can't
+  occur inside legitimate Thai words (e.g. never bare `เรชั่น`, which is inside `โอเปอเรชั่น`).
 - Support both ipywidgets 7 (`FileUpload.value` is a dict) and 8 (tuple of dicts) — see
   `uploaded_items()` / `reset_upload()`.
 - Commit the notebook with **outputs cleared** and `execution_count: null`.
